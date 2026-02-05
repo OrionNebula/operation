@@ -1,0 +1,11 @@
+[package]
+name = "operation"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+either = { version = "1.15.0", default-features = false }
+
+[features]
+default = ["alloc"]
+alloc = []

@@ -1,0 +1,27 @@
+use crate::{Operation, OperationResult, Request, RequestProvider};
+
+#[derive(Debug, Clone, Copy)]
+pub struct Map<O, F> {
+    pub(crate) inner: O,
+    pub(crate) cb: Option<F>,
+}
+
+impl<O, F, T, R> Operation<R> for Map<O, F>
+where
+    O: Operation<R>,
+    F: FnOnce(O::Output) -> T,
+    R: Request,
+{
+    type Output = T;
+
+    fn process<P>(&mut self, provider: &P) -> OperationResult<Self::Output, R>
+    where
+        P: ?Sized + RequestProvider<R>,
+    {
+        self.inner.process(provider).map_output(|o| {
+            (self.cb.take().expect(
+                "cannot call 'process' on an operation that has already produced an output",
+            ))(o)
+        })
+    }
+}
