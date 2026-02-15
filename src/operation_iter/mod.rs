@@ -17,6 +17,9 @@ pub use chain::Chain;
 mod flat_map;
 pub use flat_map::FlatMap;
 
+mod unfold;
+pub use unfold::{Unfold, unfold};
+
 pub trait OperationIter<R>
 where
     R: Request,

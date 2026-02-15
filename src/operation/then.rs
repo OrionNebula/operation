@@ -9,13 +9,13 @@ pub enum Then<O, F, T> {
 impl<O, F, T, R> Operation<R> for Then<O, F, T>
 where
     O: Operation<R>,
-    F: FnOnce(O::Output) -> T,
+    F: for<'a> FnOnce(O::Output<'a>) -> T,
     T: Operation<R>,
     R: Request,
 {
-    type Output = T::Output;
+    type Output<'a> = T::Output<'a> where Self: 'a;
 
-    fn process<P>(&mut self, provider: &P) -> OperationResult<Self::Output, R>
+    fn process<'a, P>(&mut self, provider: &'a P) -> OperationResult<T::Output<'a>, R>
     where
         P: ?Sized + RequestProvider<R>,
     {

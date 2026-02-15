@@ -7,9 +7,9 @@ impl<T, R> Operation<R> for Value<T>
 where
     R: Request,
 {
-    type Output = T;
+    type Output<'a> = T where Self: 'a;
 
-    fn process<P>(&mut self, _provider: &P) -> OperationResult<Self::Output, R>
+    fn process<'a, P>(&mut self, _provider: &'a P) -> OperationResult<T, R>
     where
         P: ?Sized + RequestProvider<R>,
     {

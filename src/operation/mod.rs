@@ -8,15 +8,17 @@ mod then;
 pub use then::Then;
 
 mod value;
-pub use value::{Value, value};
+pub use value::{value, Value};
 
 pub trait Operation<R>
 where
     R: Request,
 {
-    type Output;
+    type Output<'a>
+    where
+        Self: 'a;
 
-    fn process<P>(&mut self, provider: &P) -> OperationResult<Self::Output, R>
+    fn process<'a, P>(&mut self, provider: &'a P) -> OperationResult<Self::Output<'a>, R>
     where
         P: ?Sized + RequestProvider<R>;
 }
@@ -26,9 +28,12 @@ where
     T: ?Sized + Operation<R>,
     R: Request,
 {
-    type Output = T::Output;
+    type Output<'a>
+        = T::Output<'a>
+    where
+        Self: 'a;
 
-    fn process<P>(&mut self, provider: &P) -> OperationResult<Self::Output, R>
+    fn process<'a, P>(&mut self, provider: &'a P) -> OperationResult<T::Output<'a>, R>
     where
         P: ?Sized + RequestProvider<R>,
     {
@@ -43,7 +48,7 @@ where
     fn map<F, T>(self, cb: F) -> Map<Self, F>
     where
         Self: Sized,
-        F: FnOnce(Self::Output) -> T,
+        F: for<'a> FnOnce(Self::Output<'a>) -> T,
     {
         Map {
             inner: self,
@@ -54,7 +59,7 @@ where
     fn then<F, T>(self, cb: F) -> Then<Self, F, T>
     where
         Self: Sized,
-        F: FnOnce(Self::Output) -> T,
+        F: for<'a> FnOnce(Self::Output<'a>) -> T,
         T: Operation<R>,
     {
         Then::First {
@@ -74,12 +79,15 @@ where
 impl<A, B, R> Operation<R> for Either<A, B>
 where
     A: Operation<R>,
-    B: Operation<R, Output = A::Output>,
+    for<'a> B: Operation<R, Output<'a> = A::Output<'a>> + 'a,
     R: Request,
 {
-    type Output = A::Output;
+    type Output<'a>
+        = A::Output<'a>
+    where
+        Self: 'a;
 
-    fn process<P>(&mut self, provider: &P) -> OperationResult<Self::Output, R>
+    fn process<'a, P>(&mut self, provider: &'a P) -> OperationResult<Self::Output<'a>, R>
     where
         P: ?Sized + RequestProvider<R>,
     {
@@ -90,3 +98,24 @@ where
     }
 }
 
+pub trait OperationRef<R, T: ?Sized>
+where
+    for<'a> Self: Operation<R, Output<'a> = &'a T> + 'a,
+    R: Request,
+{
+}
+
+impl<R, T, O: ?Sized> OperationRef<R, O> for T where for<'a> T: Operation<R, Output<'a> = &'a O> + 'a, R: Request {
+}
+
+/*
+impl<R, T> Operation<R> for T where T: ?Sized + OperationRef<R> {
+    type Output<'a> = &'a T::Output where Self: 'a;
+
+    fn process<'a, P>(&mut self, provider: &'a P) -> OperationResult<Self::Output<'a>, R>
+        where
+            P: ?Sized + RequestProvider<R> {
+
+    }
+}
+*/

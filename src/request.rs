@@ -1,9 +1,9 @@
-use core::{mem, ops::Bound};
+use core::mem;
+use core::task::Poll;
+use crate::{Operation, OperationResult, operation::OperationRef};
 
-use crate::{Operation, OperationResult};
-
-pub trait Request {
-    type Response: ?Sized;
+pub trait Request: 'static {
+    type Response: ?Sized + 'static;
 }
 
 pub trait RequestProvider<R>
@@ -20,12 +20,15 @@ pub enum Apply<R, F> {
 
 impl<R, F, T> Operation<R> for Apply<R, F>
 where
-    F: FnOnce(&R::Response) -> T,
+    F: for<'a> FnOnce(&'a R::Response) -> T,
     R: Request + Clone,
 {
-    type Output = T;
+    type Output<'a>
+        = T
+    where
+        Self: 'a;
 
-    fn process<P>(&mut self, provider: &P) -> OperationResult<Self::Output, R>
+    fn process<P>(&mut self, provider: &P) -> OperationResult<T, R>
     where
         P: ?Sized + RequestProvider<R>,
     {
@@ -58,7 +61,7 @@ where
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DataRequest {
     pub offset: usize,
-    pub size_hint: (Bound<usize>, Bound<usize>),
+    pub min_len: usize,
 }
 
 impl Request for DataRequest {

@@ -9,12 +9,12 @@ pub struct Map<O, F> {
 impl<O, F, T, R> Operation<R> for Map<O, F>
 where
     O: Operation<R>,
-    F: FnOnce(O::Output) -> T,
+    F: for<'a> FnOnce(O::Output<'a>) -> T,
     R: Request,
 {
-    type Output = T;
+    type Output<'a> = T where Self: 'a;
 
-    fn process<P>(&mut self, provider: &P) -> OperationResult<Self::Output, R>
+    fn process<'a, P>(&mut self, provider: &'a P) -> OperationResult<T, R>
     where
         P: ?Sized + RequestProvider<R>,
     {
