@@ -1,10 +1,13 @@
-#![no_std]
+//! A flexible no_std library for sans-io processing
+
+#![cfg_attr(not(feature = "std"), no_std)]
+#![forbid(unsafe_code)]
 
 #[cfg(feature = "alloc")]
 extern crate alloc;
 
 pub mod request;
-pub use request::{RequestProvider, Request};
+pub use request::{Request, RequestProvider};
 
 pub mod operation;
 pub use operation::{Operation, OperationExt};
@@ -12,15 +15,23 @@ pub use operation::{Operation, OperationExt};
 pub mod operation_iter;
 pub use operation_iter::{OperationIter, OperationIterExt};
 
+/// Re-exports extension traits anonymously.
+pub mod prelude {
+    pub use crate::OperationExt as _;
+    pub use crate::OperationIterExt as _;
+}
+
+/// Result of a single tick of an Operation or OperationIter
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum OperationResult<Output, Request> {
     /// Operation completed with some value
     Output(Output),
-    /// Operation requires the specified sector to proceed
+    /// Operation requires more data to proceed
     Request(Request),
 }
 
 impl<Output, Request> OperationResult<Output, Request> {
+    /// Transform the Output of an OperationResult, passing any Requests through
     pub fn map_output<F, U>(self, cb: F) -> OperationResult<U, Request>
     where
         F: FnOnce(Output) -> U,
@@ -31,6 +42,7 @@ impl<Output, Request> OperationResult<Output, Request> {
         }
     }
 
+    /// Transform the Request of an OperationResult, passing an Outputs through
     pub fn map_request<F, U>(self, cb: F) -> OperationResult<Output, U>
     where
         F: FnOnce(Request) -> U,
@@ -41,12 +53,20 @@ impl<Output, Request> OperationResult<Output, Request> {
         }
     }
 
+    /// Extract the Output of this OperationResult, discarding any Request
     pub fn into_output(self) -> Option<Output> {
-        Result::from(self).ok()
+        match self {
+            Self::Output(o) => Some(o),
+            _ => None,
+        }
     }
 
+    /// Extract the Request of this OperationResult, discarding any Output
     pub fn into_request(self) -> Option<Request> {
-        Result::from(self).err()
+        match self {
+            Self::Request(req) => Some(req),
+            _ => None,
+        }
     }
 }
 
@@ -67,4 +87,3 @@ impl<Output, Request> From<OperationResult<Output, Request>> for Result<Output, 
         }
     }
 }
-

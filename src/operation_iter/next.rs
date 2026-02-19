@@ -13,9 +13,9 @@ where
     I: ?Sized + OperationIter<R>,
     R: Request,
 {
-    type Output<'a> = Option<I::Item> where Self: 'a;
+    type Output = Option<I::Item>;
 
-    fn process<'a, P>(&mut self, provider: &'a P) -> OperationResult<Option<I::Item>, R>
+    fn process<P>(&mut self, provider: &P) -> OperationResult<Option<I::Item>, R>
     where
         P: ?Sized + RequestProvider<R>,
     {

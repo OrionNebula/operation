@@ -5,7 +5,16 @@ edition = "2024"
 
 [dependencies]
 either = { version = "1.15.0", default-features = false }
+embedded-io = { version = "0.7.1", default-features = false, optional = true }
+embedded-io-async = { version = "0.7.0", default-features = false, optional = true }
+futures = { version = "0.3.32", default-features = false, optional = true }
+tokio = { version = "1.49.0", default-features = false, optional = true, features = ["io-util"] }
+zerocopy = { version = "0.8.39", default-features = false }
 
 [features]
-default = ["alloc"]
+default = []
 alloc = []
+std = []
+async = ["dep:futures"]
+embedded-io-async = ["dep:embedded-io-async", "async"]
+tokio = ["dep:tokio", "async"]

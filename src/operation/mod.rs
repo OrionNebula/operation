@@ -5,20 +5,25 @@ use either::Either;
 pub use map::Map;
 
 mod then;
-pub use then::Then;
+pub use then::{AndThen, Then};
 
 mod value;
-pub use value::{value, Value};
+pub use value::{Value, value};
 
+/// A unit of sans-io processing that returns a scalar value
 pub trait Operation<R>
 where
     R: Request,
 {
-    type Output<'a>
-    where
-        Self: 'a;
+    /// The result of this operation
+    type Output;
 
-    fn process<'a, P>(&mut self, provider: &'a P) -> OperationResult<Self::Output<'a>, R>
+    /// Attempt to execute the operation using the given RequestProvider.
+    ///
+    /// # Panics
+    /// This function is allowed to panic if it is called after OperationResult::Output is
+    /// returned.
+    fn process<P>(&mut self, provider: &P) -> OperationResult<Self::Output, R>
     where
         P: ?Sized + RequestProvider<R>;
 }
@@ -28,12 +33,9 @@ where
     T: ?Sized + Operation<R>,
     R: Request,
 {
-    type Output<'a>
-        = T::Output<'a>
-    where
-        Self: 'a;
+    type Output = T::Output;
 
-    fn process<'a, P>(&mut self, provider: &'a P) -> OperationResult<T::Output<'a>, R>
+    fn process<P>(&mut self, provider: &P) -> OperationResult<T::Output, R>
     where
         P: ?Sized + RequestProvider<R>,
     {
@@ -41,14 +43,17 @@ where
     }
 }
 
+/// Helpful extension methods common to all Operations.
+/// It is not possible to implement this trait manually.
 pub trait OperationExt<R>: Operation<R>
 where
     R: Request,
 {
+    /// Transform the output of an Operation using a closure.
     fn map<F, T>(self, cb: F) -> Map<Self, F>
     where
         Self: Sized,
-        F: for<'a> FnOnce(Self::Output<'a>) -> T,
+        F: FnOnce(Self::Output) -> T,
     {
         Map {
             inner: self,
@@ -56,13 +61,29 @@ where
         }
     }
 
+    /// Construct and execute another operation based on the result of this one after it returns.
     fn then<F, T>(self, cb: F) -> Then<Self, F, T>
     where
         Self: Sized,
-        F: for<'a> FnOnce(Self::Output<'a>) -> T,
+        F: FnOnce(Self::Output) -> T,
         T: Operation<R>,
     {
         Then::First {
+            inner: self,
+            cb: Some(cb),
+        }
+    }
+
+    /// Construct and execute another operation based on the result of this one, where both return
+    /// a Result. If Result::Err is returned from the first operation, the second one is not
+    /// executed and the error value is returned immediately.
+    fn and_then<F, T, Ok, Err, U>(self, cb: F) -> AndThen<Self, F, T>
+    where
+        Self: Sized + Operation<R, Output = Result<Ok, Err>>,
+        F: FnOnce(Ok) -> T,
+        T: Operation<R, Output = Result<U, Err>>,
+    {
+        AndThen::First {
             inner: self,
             cb: Some(cb),
         }
@@ -79,15 +100,12 @@ where
 impl<A, B, R> Operation<R> for Either<A, B>
 where
     A: Operation<R>,
-    for<'a> B: Operation<R, Output<'a> = A::Output<'a>> + 'a,
+    B: Operation<R, Output = A::Output>,
     R: Request,
 {
-    type Output<'a>
-        = A::Output<'a>
-    where
-        Self: 'a;
+    type Output = A::Output;
 
-    fn process<'a, P>(&mut self, provider: &'a P) -> OperationResult<Self::Output<'a>, R>
+    fn process<P>(&mut self, provider: &P) -> OperationResult<Self::Output, R>
     where
         P: ?Sized + RequestProvider<R>,
     {
@@ -97,25 +115,3 @@ where
         }
     }
 }
-
-pub trait OperationRef<R, T: ?Sized>
-where
-    for<'a> Self: Operation<R, Output<'a> = &'a T> + 'a,
-    R: Request,
-{
-}
-
-impl<R, T, O: ?Sized> OperationRef<R, O> for T where for<'a> T: Operation<R, Output<'a> = &'a O> + 'a, R: Request {
-}
-
-/*
-impl<R, T> Operation<R> for T where T: ?Sized + OperationRef<R> {
-    type Output<'a> = &'a T::Output where Self: 'a;
-
-    fn process<'a, P>(&mut self, provider: &'a P) -> OperationResult<Self::Output<'a>, R>
-        where
-            P: ?Sized + RequestProvider<R> {
-
-    }
-}
-*/

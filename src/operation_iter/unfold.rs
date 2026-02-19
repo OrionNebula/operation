@@ -36,14 +36,15 @@ pub struct Unfold<T, F, O> {
 impl<R, T, F, O, Item> OperationIter<R> for Unfold<T, F, O>
 where
     F: FnMut(T) -> O,
-    for<'a> O: Operation<R, Output<'a> = Option<(Item, T)>> + 'a,
-    R: Request
+    O: Operation<R, Output = Option<(Item, T)>>,
+    R: Request,
 {
     type Item = Item;
 
     fn process_next<P>(&mut self, provider: &P) -> OperationResult<Option<Self::Item>, R>
-        where
-            P: ?Sized + RequestProvider<R> {
+    where
+        P: ?Sized + RequestProvider<R>,
+    {
         if let Some(state) = self.state.take_value() {
             self.state = UnfoldState::Processing((self.f)(state));
         }
@@ -51,16 +52,16 @@ where
         let step = match self.state.operation_mut() {
             Some(op) => match op.process(provider) {
                 OperationResult::Output(step) => step,
-                OperationResult::Request(req) => return OperationResult::Request(req)
+                OperationResult::Request(req) => return OperationResult::Request(req),
             },
-            None => return OperationResult::Output(None)
+            None => return OperationResult::Output(None),
         };
 
         match step {
             Some((item, next_state)) => {
                 self.state = UnfoldState::Complete(next_state);
                 OperationResult::Output(Some(item))
-            },
+            }
             None => {
                 self.state = UnfoldState::Empty;
                 OperationResult::Output(None)
@@ -72,12 +73,11 @@ where
 pub fn unfold<R, T, F, O, Item>(init: T, f: F) -> Unfold<T, F, O>
 where
     F: FnMut(T) -> O,
-    for<'a> O: Operation<R, Output<'a> = Option<(Item, T)>> + 'a,
-    R: Request
+    O: Operation<R, Output = Option<(Item, T)>>,
+    R: Request,
 {
     Unfold {
         f,
         state: UnfoldState::Complete(init),
     }
 }
-

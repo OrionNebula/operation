@@ -7,9 +7,9 @@ impl<T, R> Operation<R> for Value<T>
 where
     R: Request,
 {
-    type Output<'a> = T where Self: 'a;
+    type Output = T;
 
-    fn process<'a, P>(&mut self, _provider: &'a P) -> OperationResult<T, R>
+    fn process<P>(&mut self, _provider: &P) -> OperationResult<T, R>
     where
         P: ?Sized + RequestProvider<R>,
     {
@@ -21,6 +21,7 @@ where
     }
 }
 
+/// An operation that returns the specified value immediately.
 pub fn value<T>(val: T) -> Value<T> {
     Value(Some(val))
 }
